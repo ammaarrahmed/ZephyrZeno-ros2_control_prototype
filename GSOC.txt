@@ -1,0 +1,16 @@
+
+
+Zephyr Zenoh Integration for ros2_control
+Prerequisites: Understanding of Pub/Sub protocols and the Zenoh ecosystem.
+
+Necessary programming skills: Strong C++ and C with low-level memory management and embedded systems experience. Familiarity with Zephyr RTOS (west, devicetree, networking stacks). Knowledge of ROS 2 & ros2_control hardware interfaces and controller interaction.
+
+Potential mentors: Bence Magyar, Sai Kishor Kothakota
+
+Expected size: 350 hours
+
+Difficulty: High (due to working with hardware)
+
+Expected outcome: An agent-less, low-latency communication layer between Zephyr RTOS microcontrollers and ros2_control using Zenoh.
+
+Detailed description: The ros2_control framework is the standard for real-time control in ROS 2, relying on the hardware_interface to communicate with physical devices. While highly performant on Linux, integrating resource-constrained microcontrollers often requires heavyweight middleware, introducing significant overhead, complexity, and agent-based bottlenecks suboptimal for high-frequency control loops. By leveraging zenoh-pico within Zephyr RTOS and zenoh-cpp on the host side, this project enables an agent-less architecture where embedded hardware communicates directly with ros2_control via rmw_zenoh. Key deliverables include a specialized ros2_control hardware interface template, a Zephyr module exposing sensor data and receiving joint commands in a ros2_control-compatible format, a benchmark suite comparing latency and jitter against existing DDS-based solutions, a streamlined serialization format mapping state/command interfaces to Zenoh key-value paths, and real-time optimizations minimizing context switching and memory allocation in the control loop. We recommend using an ESP32 embedded board but are happy to discuss alternatives.

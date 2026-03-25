@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+host_side_ros2/.host_venv/
+host_side_ros2/build/
+host_side_ros2/install/
+host_side_ros2/log/
+
+esp32_pio_zephyr/.venv/
+esp32_pio_zephyr/.pio/
+
+.DS_Store
