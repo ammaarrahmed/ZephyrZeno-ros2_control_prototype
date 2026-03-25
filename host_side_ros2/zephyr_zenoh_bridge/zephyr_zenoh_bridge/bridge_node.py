@@ -19,6 +19,9 @@ class ZenohJointBridge(Node):
 
         self.command_topic = self.declare_parameter("command_topic", "/joint_command").value
         self.feedback_topic = self.declare_parameter("feedback_topic", "/esp32_joint_feedback_raw").value
+        self.feedback_joint_state_topic = self.declare_parameter(
+            "feedback_joint_state_topic", "/esp32_joint_states"
+        ).value
         self.command_key = self.declare_parameter(
             "zenoh_command_key", "gsoc/demo/joint_commands/batch"
         ).value
@@ -32,6 +35,7 @@ class ZenohJointBridge(Node):
         self.zenoh_feedback_sub = self.session.declare_subscriber(self.feedback_key, self._on_feedback_sample)
 
         self.feedback_publisher = self.create_publisher(String, self.feedback_topic, 10)
+        self.feedback_joint_state_publisher = self.create_publisher(JointState, self.feedback_joint_state_topic, 10)
         self.command_subscription = self.create_subscription(
             JointState,
             self.command_topic,
@@ -76,8 +80,39 @@ class ZenohJointBridge(Node):
         msg = String()
         msg.data = payload_text
         self.feedback_publisher.publish(msg)
+        self._publish_feedback_joint_state(payload_text)
 
         self.get_logger().info(f"Received ESP32 echo on '{self.feedback_key}': {payload_text}")
+
+    def _publish_feedback_joint_state(self, payload_text: str) -> None:
+        try:
+            payload = json.loads(payload_text)
+        except json.JSONDecodeError:
+            self.get_logger().warning("Received non-JSON feedback payload. JointState update skipped.")
+            return
+
+        joints = payload.get("joints")
+        if not isinstance(joints, dict) or not joints:
+            self.get_logger().warning("Received feedback payload without joint data. JointState update skipped.")
+            return
+
+        joint_state = JointState()
+        joint_state.header.stamp = self.get_clock().now().to_msg()
+
+        for joint_name, joint_values in joints.items():
+            if not isinstance(joint_values, dict):
+                continue
+
+            joint_state.name.append(joint_name)
+            joint_state.position.append(float(joint_values.get("position", 0.0)))
+            joint_state.velocity.append(float(joint_values.get("velocity", 0.0)))
+            joint_state.effort.append(float(joint_values.get("effort", 0.0)))
+
+        if not joint_state.name:
+            self.get_logger().warning("Received feedback payload with no usable joints. JointState update skipped.")
+            return
+
+        self.feedback_joint_state_publisher.publish(joint_state)
 
     @staticmethod
     def _value_at(values: Sequence[float], index: int) -> float:

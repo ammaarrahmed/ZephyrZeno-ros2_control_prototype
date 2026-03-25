@@ -1,29 +1,30 @@
-# Zephyr Zenoh ROS 2 Prototype
+# Zephyr Zenoh ros2_control Prototype
 
-This repository contains a working prototype of a ROS 2 to ESP32 control path built with Zenoh and Zephyr.
+This repository demonstrates the control path described in [GSOC.txt](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/GSOC.txt): a ROS 2 Jazzy host runs a real `ros2_control` stack, commands are converted into Zenoh batches, an ESP32 running Zephyr + zenoh-pico receives them over Wi-Fi, prints them on serial, and echoes the same payload back to the host.
 
-## Overview
+## What This Prototype Shows
 
-- A ROS 2 Jazzy host publishes `JointState` commands.
-- A Python bridge converts the command into a batched JSON payload and publishes it through Zenoh.
-- An ESP32 running Zephyr and zenoh-pico receives the payload over Wi-Fi, prints it to serial, and echoes it back.
-- The host bridge republishes the echoed payload on a ROS 2 topic.
+- `controller_manager`, `joint_state_broadcaster`, and `forward_position_controller` running on the host.
+- A custom `ros2_control` hardware interface forwarding joint commands to the existing Zenoh bridge.
+- A Python bridge packaging host commands into batched JSON keyed by joint name.
+- An ESP32 Zephyr application receiving the batch over Zenoh TCP, printing it, and echoing it back.
+- Host-side feedback parsing back into ROS 2 `JointState` data.
 
 ## Repository Layout
 
-- [host_side_ros2](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2): ROS 2 bridge package and demo publisher.
-- [esp32_pio_zephyr](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/esp32_pio_zephyr): ESP32 Zephyr application and configuration.
+- [host_side_ros2](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2): ROS 2 bridge package, custom `ros2_control` hardware plugin, launch files, and one-command demo runner.
+- [esp32_pio_zephyr](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/esp32_pio_zephyr): ESP32 Zephyr application and Zenoh/Wi-Fi configuration.
 - [GSOC.txt](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/GSOC.txt): original project brief.
 
 ## Test Environment
 
 - Ubuntu 24.04
 - ROS 2 Jazzy
-- ESP32 DevKitC / ESP32-WROOM class target
-- Zenoh router over TCP
-- Host router address used in the prototype: `tcp/192.168.0.100:7447`
+- ESP32 DevKitC / ESP32-WROOM class board
+- Zephyr 4.1 workspace built with `west`
+- Zenoh router on TCP `192.168.0.100:7447`
 
-ESP32 Wi-Fi and Zenoh settings are defined in [esp32_pio_zephyr/include/app_config.h](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/esp32_pio_zephyr/include/app_config.h).
+The ESP32 Wi-Fi SSID, password, and fixed Zenoh locator are configured in [esp32_pio_zephyr/include/app_config.h](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/esp32_pio_zephyr/include/app_config.h).
 
 ## Host Setup
 
@@ -36,14 +37,14 @@ sudo apt install -y docker.io python3-venv python3-pip python3-colcon-common-ext
   gcc gcc-multilib g++-multilib libsdl2-dev libmagic1
 ```
 
-Build the ROS 2 package:
+Prepare the host workspace:
 
 ```bash
 cd /home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2
 ./scripts/setup_host_env.sh
 source /opt/ros/jazzy/setup.bash
 source .host_venv/bin/activate
-colcon build --base-paths zephyr_zenoh_bridge
+colcon build --base-paths zephyr_zenoh_bridge zephyr_zenoh_hardware
 ```
 
 ## Zephyr Setup
@@ -70,56 +71,59 @@ cd ~/zephyrproject
 west build -p always -b esp32_devkitc_wroom/esp32/procpu /home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/esp32_pio_zephyr
 ```
 
-Flash the board:
+Flash and monitor:
 
 ```bash
 west flash -r esp32 --esp-device /dev/ttyUSB0 --esp-baud-rate 115200 --esp-no-stub
-```
-
-Open the serial monitor:
-
-```bash
 west espressif monitor
 ```
 
 ## Demo Run
 
-Start the Zenoh router:
+Start the Zenoh router on the host with the fixed IP address expected by the ESP32:
 
 ```bash
 docker run --rm -it --net host eclipse/zenoh:1.8.0 -l tcp/0.0.0.0:7447
 ```
 
-Start the ROS 2 bridge:
+Run the entire host-side `ros2_control` demo with one command:
 
 ```bash
 cd /home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2
-source /opt/ros/jazzy/setup.bash
-source .host_venv/bin/activate
-source install/setup.bash
-ros2 run zephyr_zenoh_bridge bridge_node
+./scripts/run_ros2_control_demo.sh
 ```
 
-Watch the echoed payload:
+Optional: watch the echoed raw payload from the ESP32 in another terminal:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
+source /home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2/install/setup.bash
 ros2 topic echo /esp32_joint_feedback_raw
 ```
 
-Publish test commands:
+Optional: watch the parsed feedback republished as `JointState`:
 
 ```bash
-cd /home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2
 source /opt/ros/jazzy/setup.bash
-source .host_venv/bin/activate
-source install/setup.bash
-ros2 run zephyr_zenoh_bridge demo_joint_publisher
+source /home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/host_side_ros2/install/setup.bash
+ros2 topic echo /esp32_joint_states
 ```
 
 ## Expected Behavior
 
-ESP32 serial output:
+Host-side launch output should include:
+
+```text
+Received robot description from topic.
+Loaded hardware 'ZephyrZenohSystem'
+Configured and activated joint_state_broadcaster
+Configured and activated forward_position_controller
+Bridge ready. ROS topic '/joint_command' -> Zenoh 'gsoc/demo/joint_commands/batch'
+Published ros2_control position command: 0.343
+Published batch with 1 joint(s) to Zenoh key 'gsoc/demo/joint_commands/batch'
+```
+
+ESP32 serial output should include:
 
 ```text
 ESP32 Zephyr Zenoh prototype starting
@@ -132,13 +136,8 @@ Payload: { ... }
 Echoed payload back on 'gsoc/demo/joint_feedback/echo'
 ```
 
-Host behavior:
-
-- `bridge_node` publishes batches to Zenoh.
-- `/esp32_joint_feedback_raw` shows the echoed JSON payload.
-
 ## Notes
 
-- The demo publisher uses one joint by default, but the payload format supports multiple joints.
+- The host-side single-command launcher was smoke-tested locally: it brings up the bridge, `robot_state_publisher`, `ros2_control_node`, both controller spawners, and the demo command publisher.
+- The demo uses one joint, `joint1`, to keep the control path easy to inspect; the JSON batch format already supports multiple joints.
 - The repository is intended to be built with Zephyr `west` tooling.
-- The vendored zenoh-pico module contains the ESP32-specific configuration required for this prototype.

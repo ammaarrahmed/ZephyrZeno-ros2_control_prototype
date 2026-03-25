@@ -1,0 +1,8 @@
+<library path="zephyr_zenoh_hardware">
+  <class
+    name="zephyr_zenoh_hardware/ZenohEchoSystem"
+    type="zephyr_zenoh_hardware::ZenohEchoSystem"
+    base_class_type="hardware_interface::SystemInterface">
+    <description>ros2_control system interface that publishes joint commands to the Zenoh bridge and consumes echoed joint states.</description>
+  </class>
+</library>

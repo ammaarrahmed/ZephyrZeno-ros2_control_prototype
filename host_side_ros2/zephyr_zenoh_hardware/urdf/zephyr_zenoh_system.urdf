@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<robot name="zephyr_zenoh_demo">
+  <link name="base_link"/>
+  <link name="joint1_link"/>
+
+  <joint name="joint1" type="continuous">
+    <parent link="base_link"/>
+    <child link="joint1_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <ros2_control name="ZephyrZenohSystem" type="system">
+    <hardware>
+      <plugin>zephyr_zenoh_hardware/ZenohEchoSystem</plugin>
+      <param name="command_topic">/joint_command</param>
+      <param name="feedback_joint_state_topic">/esp32_joint_states</param>
+    </hardware>
+
+    <joint name="joint1">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </ros2_control>
+</robot>

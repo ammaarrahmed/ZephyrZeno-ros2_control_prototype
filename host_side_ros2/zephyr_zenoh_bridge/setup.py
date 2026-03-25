@@ -22,6 +22,7 @@ setup(
         "console_scripts": [
             "bridge_node = zephyr_zenoh_bridge.bridge_node:main",
             "demo_joint_publisher = zephyr_zenoh_bridge.demo_joint_publisher:main",
+            "ros2_control_commander = zephyr_zenoh_bridge.ros2_control_commander:main",
         ],
     },
 )
