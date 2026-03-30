@@ -1,7 +1,7 @@
 # Zephyr Zenoh ros2_control Prototype
 
 This repository demonstrates the control path described in [GSOC.txt](/home/ammaar/CODE/Robotics/GSOC/ZephyrZeno-ros2_control_prototype/GSOC.txt): a ROS 2 Jazzy host runs a real `ros2_control` stack, commands are converted into Zenoh batches, an ESP32 running Zephyr + zenoh-pico receives them over Wi-Fi, prints them on serial, and echoes the same payload back to the host.
-
+[Youtube](https://youtu.be/Bkg7fIzcTec)
 ## What This Prototype Shows
 
 - `controller_manager`, `joint_state_broadcaster`, and `forward_position_controller` running on the host.
